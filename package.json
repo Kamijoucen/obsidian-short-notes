@@ -1,0 +1,16 @@
+{
+  "name": "obsidian-short-notes",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "esbuild src/main.ts src/styles.css --bundle --platform=node --target=es2022 --format=cjs --external:obsidian --outdir=. --watch",
+    "build": "tsc --noEmit && esbuild src/main.ts src/styles.css --bundle --platform=node --target=es2022 --format=cjs --external:obsidian --outdir=.",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "esbuild": "0.28.1",
+    "obsidian": "1.13.1",
+    "typescript": "5.9.3"
+  }
+}
