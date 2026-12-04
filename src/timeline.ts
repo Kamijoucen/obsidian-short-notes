@@ -173,7 +173,7 @@ export class Timeline extends ItemView {
       return;
     }
     this.generation = new AbortController();
-    this.iterator = this.plugin.storage.notes(this.filePath, this.generation.signal);
+    this.iterator = this.plugin.storage.notes(this.filePath, this.generation.signal, this.contentEl.win);
     this.status.setText(ui.loading);
     void this.fill();
   }

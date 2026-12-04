@@ -25,7 +25,7 @@ test("vault snapshots yield records in reverse order across CRLF, BOM, Unicode a
     "# 1\n```md\n" + "中文😀".repeat(25000) + "\n# 2\n```\n# 3\nend"]) {
     for (let run = 0; run < 2; run++) {
       const actual = [];
-      for await (const note of reader.notes(text, signal)) actual.push(note);
+      for await (const note of reader.notes(text, signal, globalThis)) actual.push(note);
       assert.deepEqual(actual, parse(text).reverse());
     }
   }
@@ -35,15 +35,15 @@ test("cancel an index build or an active iterator and refresh after a same-lengt
   const text = fixture.repeat(1000) + "\n# 33\n## 2026-12-01 13:25:00\n尾";
   const reader = new NoteReader();
   const cold = new AbortController();
-  const pending = reader.notes(text, cold.signal).next();
+  const pending = reader.notes(text, cold.signal, globalThis).next();
   cold.abort();
   assert.equal((await pending).done, true);
   const warm = new AbortController();
-  const it = reader.notes(text, warm.signal);
+  const it = reader.notes(text, warm.signal, globalThis);
   assert.equal((await it.next()).value.id, "33");
   warm.abort();
   assert.equal((await it.next()).done, true);
-  const edited = reader.notes(text.replace("# 33", "# 44"), new AbortController().signal);
+  const edited = reader.notes(text.replace("# 33", "# 44"), new AbortController().signal, globalThis);
   assert.equal((await edited.next()).value.id, "44");
   await edited.return();
 });
@@ -87,7 +87,7 @@ test("64-bit Snowflake layout, clock rollback and sequence rollover", () => {
   assert.throws(() => nextId(epoch + 2 ** 41), RangeError);
 });
 
-test("compact append and edit preserve internal Markdown, indentation, CRLF and legacy anchors", () => {
+test("compact append and edit preserve internal Markdown, indentation, CRLF and metadata headings", () => {
   const date = new Date(2026, 11, 4, 12, 0, 0);
   const makeId = () => snowflakeGenerator(17);
   const first = appendRecord("", "一", date, makeId());
@@ -98,11 +98,11 @@ test("compact append and edit preserve internal Markdown, indentation, CRLF and 
   assert.equal((first + next).includes("一\n# " + b.id), true);
   assert.equal(b.body, "    代码\n\n段落  ");
   assert.ok(next.endsWith("段落  \n"));
-  const old = "# 582950964094691714550532382240216635858479253\r\n## 2026-12-01 00:00:00\r\n## 来源\r\n";
-  const text = old + "\r\n旧正文\r\n \t\r\n\r\n" + first;
+  const header = "# 284739516820410368\r\n## 2026-12-01 00:00:00\r\n## 来源\r\n";
+  const text = header + "\r\n旧正文\r\n \t\r\n\r\n" + first;
   const patch = editChange(text, parse(text)[0], "\n  \n新正文\n\n第二段\n\n");
-  assert.equal(text.slice(0, patch.from) + patch.insert + text.slice(patch.to), old + "新正文\r\n\r\n第二段\r\n" + first);
-  const prefix = old + "原文";
+  assert.equal(text.slice(0, patch.from) + patch.insert + text.slice(patch.to), header + "新正文\r\n\r\n第二段\r\n" + first);
+  const prefix = header + "原文";
   assert.match(appendRecord(prefix, "下一条", date, makeId()), /^\r\n# \d+\r\n## .*\r\n下一条\r\n$/);
 });
 

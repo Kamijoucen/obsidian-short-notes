@@ -4,7 +4,7 @@ import { initialState, parseRecord, starts, type Note } from "./notes.ts";
 export class NoteReader {
   private snapshot?: { text: string; offsets: number[] };
 
-  async *notes(text: string, signal: AbortSignal): AsyncGenerator<Note> {
+  async *notes(text: string, signal: AbortSignal, win: Window): AsyncGenerator<Note> {
     if (signal.aborted) return;
     let snapshot = this.snapshot;
     if (!snapshot || snapshot.text !== text) {
@@ -16,7 +16,7 @@ export class NoteReader {
         for (const offset of starts(text.slice(from, end), state)) offsets.push(from + offset);
         from = end;
         if (from < text.length) {
-          await new Promise<void>(resolve => setTimeout(resolve, 0));
+          await new Promise<void>(resolve => win.setTimeout(resolve, 0));
           if (signal.aborted) return;
         }
       }

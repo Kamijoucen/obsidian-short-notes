@@ -70,7 +70,7 @@ export class ReferencePicker extends SuggestModal<Hit> {
 
   private async find(query: string, signal: AbortSignal) {
     const hits: Hit[] = [];
-    for await (const note of this.plugin.storage.notes(this.path, signal)) {
+    for await (const note of this.plugin.storage.notes(this.path, signal, this.inputEl.win)) {
       const text = note.body.replace(/\s+/g, " ").trim();
       const at = text.toLowerCase().indexOf(query);
       if (at < 0) continue;

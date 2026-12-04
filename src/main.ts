@@ -1,6 +1,6 @@
 import { ui, useLanguage, errorMessage } from "./i18n.ts";
-import { getLanguage, ButtonComponent, Modal, Notice, Plugin, PluginSettingTab, Setting, TFile } from "obsidian";
-import type { SettingDefinitionRender } from "obsidian";
+import { getLanguage, ButtonComponent, Modal, Notice, Plugin, PluginSettingTab, TFile } from "obsidian";
+import type { Setting, SettingDefinitionRender } from "obsidian";
 import { noteInput } from "./input.ts";
 import { noteReference, ReferencePicker } from "./references.ts";
 import type { Note } from "./notes.ts";
@@ -52,15 +52,6 @@ class Settings extends PluginSettingTab {
       { name: ui.storageFile, desc: ui.storageDescription, render: (row: Setting) => this.storageControl(row) },
       { name: ui.displayOrder, desc: ui.orderDescription, render: (row: Setting) => this.orderControl(row) },
     ] satisfies SettingDefinitionRender[];
-  }
-
-  // Obsidian versions before 1.13 call display() directly.
-  display() {
-    this.containerEl.empty();
-    for (const def of this.getSettingDefinitions()) {
-      const row = new Setting(this.containerEl).setName(def.name).setDesc(def.desc);
-      def.render(row);
-    }
   }
 
   private storageControl(row: Setting) {
@@ -168,7 +159,7 @@ export default class ShortNotes extends Plugin {
     modal.contentEl.createEl("p", { text: preview.length > 120 ? preview.slice(0, 120) + "…" : preview });
     const actions = modal.contentEl.createDiv({ cls: "sn-actions" });
     const cancel = new ButtonComponent(actions).setButtonText(ui.cancel).onClick(() => modal.close());
-    const remove = new ButtonComponent(actions).setButtonText(ui.remove).onClick(async () => {
+    const remove = new ButtonComponent(actions).setButtonText(ui.remove).setDestructive().onClick(async () => {
       remove.setDisabled(true);
       try {
         await this.storage.remove(path, note);
@@ -178,8 +169,6 @@ export default class ShortNotes extends Plugin {
         modal.close();
       }
     });
-    if (typeof remove.setDestructive === "function") remove.setDestructive();
-    else remove.buttonEl.addClass("mod-warning");
     modal.onClose = () => { this.modals.delete(modal); };
     this.modals.add(modal);
     modal.open();

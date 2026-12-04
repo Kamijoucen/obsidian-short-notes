@@ -70,7 +70,6 @@ export function parseRecord(record: string) {
     if (!time && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(value)) time = value;
     bodyStart = end < 0 ? record.length : end + 1;
   }
-  // Older files may have extra blank lines between records.
   const body = record.slice(bodyStart).replace(/[\r\n]+$/, "");
   return { id: header.slice(2), time, body, bodyStart };
 }

@@ -32,13 +32,13 @@ export class Storage {
     this.nextId = snowflakeGenerator(worker);
   }
 
-  async *notes(path: string, signal: AbortSignal): AsyncGenerator<Note> {
+  async *notes(path: string, signal: AbortSignal, win: Window): AsyncGenerator<Note> {
     const { vault } = this.app;
     const file = vault.getAbstractFileByPath(path);
     if (!file) return;
     if (!(file instanceof TFile)) throw new Error(ui.pathIsFolder);
     if (signal.aborted) return;
-    yield* this.reader.notes(await vault.cachedRead(file), signal);
+    yield* this.reader.notes(await vault.cachedRead(file), signal, win);
   }
 
   save(path: string, draft: string, original?: Note): Promise<void> {

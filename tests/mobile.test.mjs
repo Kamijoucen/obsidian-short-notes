@@ -33,7 +33,7 @@ async function verifyVaultAccess(isMobile) {
   assert.equal(plugin.path, "Short Notes.md");
   assert.equal(plugin.order, "descending");
   const controller = new AbortController();
-  const notes = () => plugin.storage.notes(plugin.path, controller.signal);
+  const notes = () => plugin.storage.notes(plugin.path, controller.signal, globalThis);
   const ids = async () => {
     const result = [];
     for await (const note of notes()) result.push(note.id);
