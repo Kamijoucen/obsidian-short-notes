@@ -1,5 +1,5 @@
 import { ui, errorMessage } from "./i18n.ts";
-import { ButtonComponent, Component, ItemView, Keymap, MarkdownRenderer, Menu, Notice, Scope, SearchComponent, setIcon, WorkspaceLeaf } from "obsidian";
+import { ButtonComponent, Component, ItemView, Keymap, MarkdownRenderer, Menu, Notice, Platform, Scope, SearchComponent, setIcon, WorkspaceLeaf } from "obsidian";
 import type ShortNotes from "./main.ts";
 import { noteInput } from "./input.ts";
 import type { Note } from "./notes.ts";
@@ -259,6 +259,16 @@ export class Timeline extends ItemView {
     header.createEl("time", { text: note.time });
     const path = this.filePath;
     const actions = header.createDiv({ cls: "sn-note-actions" });
+    const copyReference = async () => {
+      try {
+        const link = await noteReference(this.app, path, note);
+        await el.win.navigator.clipboard.writeText(link);
+        new Notice(ui.referenceCopied);
+      } catch (error) { new Notice(ui.copyFailed(errorMessage(error))); }
+    };
+    if (Platform.isMobile) {
+      new ButtonComponent(actions).setIcon("link").setTooltip(ui.copyReference).onClick(copyReference);
+    }
     new ButtonComponent(actions).setIcon("pencil").setTooltip(ui.edit).onClick(() => this.plugin.edit(note, path));
     new ButtonComponent(actions).setIcon("trash-2").setTooltip(ui.remove).onClick(() => this.plugin.confirmDelete(note, path));
     const body = el.createDiv({ cls: "sn-body markdown-rendered" });
@@ -269,13 +279,7 @@ export class Timeline extends ItemView {
           (selection && !selection.isCollapsed && selection.containsNode(el, true))) return;
       event.preventDefault();
       event.stopPropagation();
-      new Menu().addItem(item => item.setTitle(ui.copyReference).setIcon("link").onClick(async () => {
-        try {
-          const link = await noteReference(this.app, path, note);
-          await el.win.navigator.clipboard.writeText(link);
-          new Notice(ui.referenceCopied);
-        } catch (error) { new Notice(ui.copyFailed(errorMessage(error))); }
-      })).showAtMouseEvent(event);
+      new Menu().addItem(item => item.setTitle(ui.copyReference).setIcon("link").onClick(copyReference)).showAtMouseEvent(event);
     });
     this.rows.push({ note, el, owner });
     await MarkdownRenderer.render(this.app, note.body, body, path, owner);

@@ -1,6 +1,6 @@
 {
   "name": "obsidian-short-notes",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "scripts": {
     "dev": "esbuild src/main.ts src/styles.css --bundle --platform=node --target=es2022 --format=cjs --external:obsidian --outdir=. --watch",

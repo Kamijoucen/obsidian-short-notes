@@ -1,6 +1,6 @@
 # Short Notes 第一版技术设计
 
-第一版在桌面本地库运行，使用 TypeScript、esbuild 和 Obsidian 原生组件。Markdown 格式、标题转义规则与用户验收场景见[产品需求](product-requirements.md)。
+插件支持桌面和移动端，使用 TypeScript、esbuild 和 Obsidian 原生组件。Markdown 格式、标题转义规则与用户验收场景见[产品需求](product-requirements.md)。
 
 ## 时间流页面
 
@@ -36,7 +36,7 @@ Ubuntu 切换默认 Java 版本：
 
 **倒序扫描需要已知的解析状态。** 假如文件开头有一个未闭合的代码围栏，末尾看似有效的一级 ID 标题也可能只是示例代码。可以复用同一会话内、仍与文件版本匹配的已知边界。首次读取或外部修改使边界失效时，需要分块补扫，最坏情况下从文件开头确认。扫描期间工具栏可操作。文件版本发生变化后，旧扫描返回的条目不能混入新结果。
 
-**先在桌面本地测试库验证范围读取。** 公开的 `Vault.readBinary()` 和 `DataAdapter.readBinary()` 返回完整文件内容。桌面文件系统适配器可取得实际路径，再用 Node 文件句柄按偏移量读取。把这段平台相关代码放在读取器里，解析器和视图只处理它交付的数据。移动端读取路径待定。[官方 API 类型定义](https://github.com/obsidianmd/obsidian-api/blob/master/obsidian.d.ts) · [官方移动端开发指南](https://docs.obsidian.md/Plugins/Getting%20started/Mobile%20development)
+**先在桌面本地测试库验证范围读取。** 公开的 `Vault.readBinary()` 和 `DataAdapter.readBinary()` 返回完整文件内容。桌面文件系统适配器可取得实际路径，再用 Node 文件句柄按偏移量读取。把这段平台相关代码放在读取器里，解析器和视图只处理它交付的数据。移动端通过 `Vault.cachedRead()` 读取完整 Markdown 文本，复用桌面端的条目边界和元数据解析规则。[官方 API 类型定义](https://github.com/obsidianmd/obsidian-api/blob/master/obsidian.d.ts) · [官方移动端开发指南](https://docs.obsidian.md/Plugins/Getting%20started/Mobile%20development)
 
 ## 筛选与刷新
 

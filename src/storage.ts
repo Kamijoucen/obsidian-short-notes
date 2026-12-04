@@ -1,7 +1,6 @@
 import { ui } from "./i18n.ts";
-import { App, FileSystemAdapter, MarkdownView, TFile, normalizePath } from "obsidian";
-import { open } from "node:fs/promises";
-import { appendRecord, deleteChange, editChange, snowflakeGenerator } from "./notes.ts";
+import { App, FileSystemAdapter, MarkdownView, Platform, TFile, normalizePath } from "obsidian";
+import { appendRecord, deleteChange, editChange, parseRecord, snowflakeGenerator, starts } from "./notes.ts";
 import type { Change, Note } from "./notes.ts";
 import { readReverse } from "./reader.ts";
 import type { Checkpoint } from "./reader.ts";
@@ -38,7 +37,19 @@ export class Storage {
     const file = vault.getAbstractFileByPath(path);
     if (!file) return;
     if (!(file instanceof TFile)) throw new Error(ui.pathIsFolder);
-    if (!(vault.adapter instanceof FileSystemAdapter)) throw new Error(ui.rangeReadUnsupported);
+    if (Platform.isMobile || !Platform.isDesktopApp || !(vault.adapter instanceof FileSystemAdapter)) {
+      if (signal.aborted) return;
+      const text = await vault.cachedRead(file);
+      if (signal.aborted) return;
+      const offsets = starts(text);
+      for (let i = offsets.length - 1; i >= 0 && !signal.aborted; i--) {
+        const { id, time, body } = parseRecord(text.slice(offsets[i], offsets[i + 1]));
+        yield { id, time, body };
+      }
+      return;
+    }
+    // Obsidian Mobile has no Node runtime. Load the desktop reader's file API only here.
+    const { open } = require("node:fs/promises") as typeof import("node:fs/promises");
     const handle = await open(vault.adapter.getFullPath(path), "r");
     try {
       const stat = await handle.stat({ bigint: true });
