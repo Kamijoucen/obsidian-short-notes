@@ -72,6 +72,16 @@
   border-top: 1px solid var(--background-modifier-border);
   background: var(--background-primary-alt);
 }
+/* Fixed phone navigation overlays the view. The workspace already shrinks for the keyboard. */
+.is-phone:is(.is-floating-nav, .auto-full-screen) .sn-footer {
+  --sn-nav-height: var(--navbar-height, 0px);
+  --sn-nav-offset: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  padding-bottom: max(0px, calc(var(--sn-nav-height) + var(--sn-nav-offset) - var(--keyboard-height, 0px)));
+}
+.is-phone.is-floating-nav:not(.is-hidden-nav) .sn-footer {
+  --sn-nav-offset: var(--navbar-bottom-offset, var(--safe-area-inset-bottom, 0px));
+}
+.is-phone.is-hidden-nav .sn-footer { --sn-nav-height: 0px; }
 .sn-footer:focus-within { border-top-color: var(--background-modifier-border-focus); }
 .sn-inline {
   display: grid;
