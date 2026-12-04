@@ -3,18 +3,18 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { build } from "esbuild";
 
-test("mobile bundle loads and reads vault notes without Node modules or Buffer", async () => {
+async function verifyVaultAccess(isMobile) {
   const bundle = await build({ entryPoints: ["src/main.ts"], bundle: true, write: false,
     platform: "node", format: "cjs", target: "es2022", external: ["obsidian"] });
   class Plugin {
-    loadData() { return null; }
+    loadData() { return { path: 42, order: "descending" }; }
     registerView() {}
     addRibbonIcon() {}
     addCommand() {}
     addSettingTab() {}
   }
   class TFile {}
-  const api = { Plugin, TFile, Platform: { isMobile: true, isDesktopApp: false },
+  const api = { Plugin, TFile, Platform: { isMobile, isDesktopApp: !isMobile },
     getLanguage: () => "en", Modal: class {}, PluginSettingTab: class {}, ItemView: class {},
     AbstractInputSuggest: class {}, SuggestModal: class {} };
   const module = { exports: {} };
@@ -30,6 +30,8 @@ test("mobile bundle loads and reads vault notes without Node modules or Buffer",
       process: async (_file, change) => { text = change(text); },
       append: async (_file, suffix) => { text += suffix; } } };
   await plugin.onload();
+  assert.equal(plugin.path, "Short Notes.md");
+  assert.equal(plugin.order, "descending");
   const controller = new AbortController();
   const notes = () => plugin.storage.notes(plugin.path, controller.signal);
   const ids = async () => {
@@ -49,4 +51,7 @@ test("mobile bundle loads and reads vault notes without Node modules or Buffer",
   assert.equal((await ids()).includes("13"), false);
   controller.abort();
   assert.equal((await cursor.next()).done, true);
-});
+}
+
+test("mobile bundle uses the vault without Node modules or Buffer", () => verifyVaultAccess(true));
+test("desktop bundle uses the same vault-only storage path", () => verifyVaultAccess(false));

@@ -1,5 +1,6 @@
 import { ui, useLanguage, errorMessage } from "./i18n.ts";
 import { getLanguage, ButtonComponent, Modal, Notice, Plugin, PluginSettingTab, Setting, TFile } from "obsidian";
+import type { SettingDefinitionRender } from "obsidian";
 import { noteInput } from "./input.ts";
 import { noteReference, ReferencePicker } from "./references.ts";
 import type { Note } from "./notes.ts";
@@ -46,33 +47,46 @@ class Settings extends PluginSettingTab {
     super(plugin.app, plugin);
     this.plugin = plugin;
   }
+  getSettingDefinitions() {
+    return [
+      { name: ui.storageFile, desc: ui.storageDescription, render: (row: Setting) => this.storageControl(row) },
+      { name: ui.displayOrder, desc: ui.orderDescription, render: (row: Setting) => this.orderControl(row) },
+    ] satisfies SettingDefinitionRender[];
+  }
+
+  // Obsidian versions before 1.13 call display() directly.
   display() {
     this.containerEl.empty();
+    for (const def of this.getSettingDefinitions()) {
+      const row = new Setting(this.containerEl).setName(def.name).setDesc(def.desc);
+      def.render(row);
+    }
+  }
+
+  private storageControl(row: Setting) {
     let draft = this.plugin.path;
-    const row = new Setting(this.containerEl).setName(ui.storageFile)
-      .setDesc(ui.storageDescription)
-      .addText(text => text.setValue(draft).onChange(value => { draft = value; }));
+    row.addText(text => text.setValue(draft).onChange(value => { draft = value; }));
     row.addButton(button => button.setButtonText(ui.apply).onClick(async () => {
       try {
-        const path = notePath(draft);
-        await this.plugin.updateSettings({ path });
+        await this.plugin.updateSettings({ path: notePath(draft) });
         new Notice(ui.storageUpdated);
       } catch (error) { new Notice(errorMessage(error)); }
     }));
-    new Setting(this.containerEl).setName(ui.displayOrder)
-      .setDesc(ui.orderDescription)
-      .addDropdown(select => select
-        .addOption("ascending", ui.ascending)
-        .addOption("descending", ui.descending)
-        .setValue(this.plugin.order)
-        .onChange(async value => {
-          try {
-            await this.plugin.updateSettings({ order: value === "descending" ? "descending" : "ascending" });
-          } catch (error) {
-            select.setValue(this.plugin.order);
-            new Notice(errorMessage(error));
-          }
-        }));
+  }
+
+  private orderControl(row: Setting) {
+    row.addDropdown(select => select
+      .addOption("ascending", ui.ascending)
+      .addOption("descending", ui.descending)
+      .setValue(this.plugin.order)
+      .onChange(async value => {
+        try {
+          await this.plugin.updateSettings({ order: value === "descending" ? "descending" : "ascending" });
+        } catch (error) {
+          select.setValue(this.plugin.order);
+          new Notice(errorMessage(error));
+        }
+      }));
   }
 }
 
@@ -85,9 +99,11 @@ export default class ShortNotes extends Plugin {
 
   async onload() {
     useLanguage(getLanguage());
-    const settings = await this.loadData();
-    this.order = settings?.order === "descending" ? "descending" : "ascending";
-    if (settings?.path) this.path = notePath(settings.path);
+    const settings: unknown = await this.loadData();
+    if (settings && typeof settings === "object") {
+      if ("order" in settings && settings.order === "descending") this.order = "descending";
+      if ("path" in settings && typeof settings.path === "string" && settings.path) this.path = notePath(settings.path);
+    }
     this.storage = new Storage(this.app);
     this.registerView(TIMELINE, leaf => new Timeline(leaf, this));
     this.addRibbonIcon("notebook-pen", "Short Notes", () => this.openTimeline());
@@ -152,7 +168,7 @@ export default class ShortNotes extends Plugin {
     modal.contentEl.createEl("p", { text: preview.length > 120 ? preview.slice(0, 120) + "…" : preview });
     const actions = modal.contentEl.createDiv({ cls: "sn-actions" });
     const cancel = new ButtonComponent(actions).setButtonText(ui.cancel).onClick(() => modal.close());
-    const remove = new ButtonComponent(actions).setButtonText(ui.remove).setWarning().onClick(async () => {
+    const remove = new ButtonComponent(actions).setButtonText(ui.remove).onClick(async () => {
       remove.setDisabled(true);
       try {
         await this.storage.remove(path, note);
@@ -162,6 +178,8 @@ export default class ShortNotes extends Plugin {
         modal.close();
       }
     });
+    if (typeof remove.setDestructive === "function") remove.setDestructive();
+    else remove.buttonEl.addClass("mod-warning");
     modal.onClose = () => { this.modals.delete(modal); };
     this.modals.add(modal);
     modal.open();

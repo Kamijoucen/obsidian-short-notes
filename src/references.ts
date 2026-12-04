@@ -6,9 +6,9 @@ import { starts, type Note } from "./notes.ts";
 // Aliases share a line with the link. Flatten nested links and remove their delimiters.
 function aliasFor(note: Note) {
   const line = note.body.trimStart().split(/\r?\n/, 1)[0]
-    .replace(/!?\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]/g, (_, target, label) => label ?? target)
+    .replace(/!?\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]/g, (_match: string, target: string, label?: string) => label ?? target)
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[\[\]|\\`<>]/g, "").trim();
+    .replace(/[[\]|\\`<>]/g, "").trim();
   const chars = Array.from(line || note.time || note.id);
   return chars.length > 48 ? chars.slice(0, 48).join("") + "…" : chars.join("");
 }

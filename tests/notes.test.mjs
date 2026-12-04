@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { starts, deleteChange, editChange, parseRecord, appendRecord, snowflakeGenerator, escapeHeadings } from "../src/notes.ts";
-import { readReverse } from "../src/reader.ts";
+import { NoteReader } from "../src/reader.ts";
 
 function parse(text) {
   const offsets = starts(text);
@@ -17,44 +17,35 @@ const fixture = [
   "# 123", "## 2026-12-01 13:25:00", "~~~js", "# 999", "~~~", "最后一行",
 ].join("\r\n");
 
-function memory(text) {
-  const buf = Buffer.from(text);
-  return { size: buf.length, bytes: 0, async read(from, to) {
-    this.bytes += to - from;
-    return buf.subarray(from, to);
-  } };
-}
-
-test("reverse reading matches forward parsing across UTF-8, CRLF, headers and fences", async () => {
-  assert.deepEqual(parse(fixture).map(n => n.id), ["12", "123"]);
+test("vault snapshots yield records in reverse order across CRLF, BOM, Unicode and fenced chunks", async () => {
+  const reader = new NoteReader();
+  const signal = new AbortController().signal;
   for (const text of [fixture, fixture + "\n~~~\n# 42", fixture + "\n# 999",
-    "---\n# 101", "\uFEFF# 55\n## unknown\nend", "p".repeat(1024) + "\n" + fixture]) {
-    const expected = parse(text).reverse();
-    for (let block = 1; block < 65; block++) {
-      const source = memory(text);
-      const cache = {};
-      for (let run = 0; run < 2; run++) {
-        const actual = [];
-        for await (const note of readReverse(source, cache, new AbortController().signal, block)) actual.push(note);
-        assert.deepEqual(actual, expected);
-      }
+    "---\n# 101", "\uFEFF# 55\n## unknown\nend",
+    "# 1\n```md\n" + "中文😀".repeat(25000) + "\n# 2\n```\n# 3\nend"]) {
+    for (let run = 0; run < 2; run++) {
+      const actual = [];
+      for await (const note of reader.notes(text, signal)) actual.push(note);
+      assert.deepEqual(actual, parse(text).reverse());
     }
   }
 });
 
-test("warm first note reads only tail blocks; cancellation stops further reads", async () => {
-  const source = memory(fixture.repeat(200) + "\n# 33\n## 2026-12-01 13:25:00\n尾");
-  const cache = {};
-  const controller = new AbortController();
-  let iterator = readReverse(source, cache, controller.signal, 128);
-  assert.equal((await iterator.next()).value.id, "33");
-  await iterator.return();
-  source.bytes = 0;
-  iterator = readReverse(source, cache, controller.signal, 128);
-  assert.equal((await iterator.next()).value.id, "33");
-  assert.ok(source.bytes <= 256);
-  controller.abort();
-  await assert.rejects(iterator.next(), { name: "AbortError" });
+test("cancel an index build or an active iterator and refresh after a same-length edit", async () => {
+  const text = fixture.repeat(1000) + "\n# 33\n## 2026-12-01 13:25:00\n尾";
+  const reader = new NoteReader();
+  const cold = new AbortController();
+  const pending = reader.notes(text, cold.signal).next();
+  cold.abort();
+  assert.equal((await pending).done, true);
+  const warm = new AbortController();
+  const it = reader.notes(text, warm.signal);
+  assert.equal((await it.next()).value.id, "33");
+  warm.abort();
+  assert.equal((await it.next()).done, true);
+  const edited = reader.notes(text.replace("# 33", "# 44"), new AbortController().signal);
+  assert.equal((await edited.next()).value.id, "44");
+  await edited.return();
 });
 
 test("move and metadata changes are preserved; missing, duplicate and edited targets conflict", () => {

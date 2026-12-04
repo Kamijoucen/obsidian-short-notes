@@ -12,9 +12,9 @@ function linkAtCaret(input: HTMLDivElement) {
   }
   if (!node || node.nodeType !== Node.TEXT_NODE) return null;
   const text = node.textContent ?? "";
-  const match = /(?:^|[^\\])(?:\\\\)*(\[\[([^\[\]\n\r|#]*))$/.exec(text.slice(0, offset));
+  const match = /(?:^|[^\\])(?:\\\\)*(\[\[([^[\]\n\r|#]*))$/.exec(text.slice(0, offset));
   if (!match) return null;
-  const suffix = /^[^\[\]\n\r|#]*(#[^\[\]\n\r|]*)?(?:\|([^\[\]\n\r]*))?\]\]/.exec(text.slice(offset));
+  const suffix = /^[^[\]\n\r|#]*(#[^[\]\n\r|]*)?(?:\|([^[\]\n\r]*))?\]\]/.exec(text.slice(offset));
   const range = input.doc.createRange();
   range.setStart(node, offset - match[1].length);
   range.setEnd(node, offset + (suffix?.[0].length ?? 0));

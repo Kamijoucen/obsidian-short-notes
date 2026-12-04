@@ -1,9 +1,8 @@
 import { ui } from "./i18n.ts";
-import { App, FileSystemAdapter, MarkdownView, Platform, TFile, normalizePath } from "obsidian";
-import { appendRecord, deleteChange, editChange, parseRecord, snowflakeGenerator, starts } from "./notes.ts";
+import { App, MarkdownView, TFile, normalizePath } from "obsidian";
+import { appendRecord, deleteChange, editChange, snowflakeGenerator } from "./notes.ts";
 import type { Change, Note } from "./notes.ts";
-import { readReverse } from "./reader.ts";
-import type { Checkpoint } from "./reader.ts";
+import { NoteReader } from "./reader.ts";
 
 export const DEFAULT_PATH = "Short Notes.md";
 
@@ -17,14 +16,15 @@ export function notePath(input: string): string {
 export class Storage {
   private app: App;
   private writes: Promise<void> = Promise.resolve();
-  private cache?: { version: string; points?: Checkpoint[] };
+  private reader = new NoteReader();
 
   private nextId: (now: number) => string;
 
   constructor(app: App) {
     this.app = app;
     const key = "short-notes-worker-id";
-    let worker = app.loadLocalStorage(key);
+    const stored: unknown = app.loadLocalStorage(key);
+    let worker = typeof stored === "number" ? stored : -1;
     if (!Number.isInteger(worker) || worker < 0 || worker > 1023) {
       worker = crypto.getRandomValues(new Uint16Array(1))[0] % 1024;
       app.saveLocalStorage(key, worker);
@@ -37,42 +37,8 @@ export class Storage {
     const file = vault.getAbstractFileByPath(path);
     if (!file) return;
     if (!(file instanceof TFile)) throw new Error(ui.pathIsFolder);
-    if (Platform.isMobile || !Platform.isDesktopApp || !(vault.adapter instanceof FileSystemAdapter)) {
-      if (signal.aborted) return;
-      const text = await vault.cachedRead(file);
-      if (signal.aborted) return;
-      const offsets = starts(text);
-      for (let i = offsets.length - 1; i >= 0 && !signal.aborted; i--) {
-        const { id, time, body } = parseRecord(text.slice(offsets[i], offsets[i + 1]));
-        yield { id, time, body };
-      }
-      return;
-    }
-    // Obsidian Mobile has no Node runtime. Load the desktop reader's file API only here.
-    const { open } = require("node:fs/promises") as typeof import("node:fs/promises");
-    const handle = await open(vault.adapter.getFullPath(path), "r");
-    try {
-      const stat = await handle.stat({ bigint: true });
-      const version = [path, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
-      if (this.cache?.version !== version) this.cache = { version };
-      const source = {
-        size: Number(stat.size),
-        read: async (from: number, to: number) => {
-          const bytes = Buffer.allocUnsafe(to - from);
-          let done = 0;
-          while (done < bytes.length) {
-            signal.throwIfAborted();
-            const { bytesRead } = await handle.read(bytes, done, bytes.length - done, from + done);
-            if (!bytesRead) throw new Error(ui.changedWhileReading);
-            done += bytesRead;
-          }
-          return bytes;
-        },
-      };
-      yield* readReverse(source, this.cache, signal);
-    } finally {
-      await handle.close();
-    }
+    if (signal.aborted) return;
+    yield* this.reader.notes(await vault.cachedRead(file), signal);
   }
 
   save(path: string, draft: string, original?: Note): Promise<void> {

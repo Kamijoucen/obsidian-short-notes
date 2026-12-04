@@ -104,15 +104,14 @@
   box-shadow: none;
 }
 .sn-inline .sn-draft:focus { outline: none; box-shadow: none; }
-.sn-inline .sn-actions { display: contents; }
-.sn-inline .sn-actions button {
+.sn-inline > button {
   grid-area: 1 / 2;
   align-self: end;
   z-index: 1;
   width: var(--sn-save-width);
   margin: 0 var(--size-4-3) var(--size-4-3) 0;
 }
-.sn-inline .sn-actions button:disabled {
+.sn-inline > button:disabled {
   color: var(--text-faint);
   background: transparent;
   box-shadow: none;

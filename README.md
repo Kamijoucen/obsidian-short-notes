@@ -13,6 +13,8 @@ Short Notes is an Obsidian plugin for desktop, iOS, and Android inspired by [flo
 - **Link to other notes.** Type `[[` to select a note from the vault. For example, a reading note can link to an existing `[[Reading list]]`.
 - **Reference an entry.** Run **Insert short note reference** in the Markdown editor to search entries by text. Each result includes an excerpt and its creation time. To copy a reference from the timeline, right-click the entry and select **Copy reference to this note** on desktop, or tap its link icon on mobile.
 
+Link suggestions use Markdown file names and paths in the current vault. Choosing **Copy reference to this note** writes the generated link to the clipboard. The plugin never reads clipboard contents.
+
 ## Note file
 
 New entries are appended to `Short Notes.md` in the vault by default. The timeline follows the order of entries in the file. Both the storage path and the display order can be changed in settings.

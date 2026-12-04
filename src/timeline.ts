@@ -74,7 +74,7 @@ export class Timeline extends ItemView {
       if (leaf === this.leaf && !this.contentEl.contains(this.contentEl.doc.activeElement)) this.focusInput();
     }));
     this.refresh(false);
-    if (this.app.workspace.activeLeaf === this.leaf) this.focusInput();
+    if (this.app.workspace.getActiveViewOfType(Timeline) === this) this.focusInput();
   }
 
   private addDateFilter(tools: HTMLElement) {
@@ -252,8 +252,7 @@ export class Timeline extends ItemView {
       }
       this.removeChild(cached.owner);
     }
-    const el = this.list.doc.createElement("article");
-    el.className = "sn-note";
+    const el = this.list.createEl("article", { cls: "sn-note" });
     this.placeRow(el);
     const header = el.createDiv({ cls: "sn-header" });
     header.createEl("time", { text: note.time });
